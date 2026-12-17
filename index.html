@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#143044" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="CICT Tracker" />
+  <title>CICT Property Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,650&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+</head>
+<body class="locked">
+  <!-- Login gate -->
+  <div id="login-gate" class="login-gate">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="./cict-logo.png" alt="CICT logo" class="login-logo" width="64" height="64" />
+        <p class="eyebrow">CICT Property Tracker</p>
+      </div>
+      <h1 id="login-title">Sign in</h1>
+      <p class="muted" id="login-subtitle">Enter your username and password to open the register.</p>
+
+      <form id="login-form" class="login-form">
+        <label>Username
+          <input type="text" id="login-user" autocomplete="username" required />
+        </label>
+        <label>Password
+          <input type="password" id="login-pass" autocomplete="current-password" required />
+        </label>
+        <p id="login-error" class="login-error hidden"></p>
+        <button type="submit" class="btn primary" id="btn-login">Sign in</button>
+        <button type="button" class="btn ghost" id="btn-forgot-link">Forgot password?</button>
+      </form>
+
+      <form id="forgot-form" class="login-form hidden">
+        <label>Username
+          <input type="text" id="forgot-user" required />
+        </label>
+        <label>Recovery email
+          <input type="email" id="forgot-email" required placeholder="email@school.edu" />
+        </label>
+        <p id="forgot-error" class="login-error hidden"></p>
+        <p id="forgot-info" class="muted" style="font-size:0.8rem;margin:0"></p>
+        <button type="submit" class="btn primary">Send reset code</button>
+        <button type="button" class="btn ghost" id="btn-forgot-back">Back to sign in</button>
+      </form>
+
+      <form id="reset-form" class="login-form hidden">
+        <label>Reset code
+          <input type="text" id="reset-code" required inputmode="numeric" placeholder="6-digit code" />
+        </label>
+        <label>New password
+          <input type="password" id="reset-pass" required minlength="6" />
+        </label>
+        <label>Confirm new password
+          <input type="password" id="reset-pass2" required minlength="6" />
+        </label>
+        <p id="reset-error" class="login-error hidden"></p>
+        <button type="submit" class="btn primary">Reset password</button>
+        <button type="button" class="btn ghost" id="btn-reset-back">Back</button>
+      </form>
+
+      <form id="setup-form" class="login-form hidden">
+        <label>Admin username
+          <input type="text" id="setup-user" autocomplete="username" required minlength="3" />
+        </label>
+        <label>Recovery email
+          <input type="email" id="setup-email" required placeholder="you@school.edu" />
+        </label>
+        <label>Password
+          <input type="password" id="setup-pass" autocomplete="new-password" required minlength="6" />
+        </label>
+        <label>Confirm password
+          <input type="password" id="setup-pass2" autocomplete="new-password" required minlength="6" />
+        </label>
+        <p id="setup-error" class="login-error hidden"></p>
+        <button type="submit" class="btn primary" id="btn-setup">Create account &amp; continue</button>
+        <p class="muted" style="margin-top:0.75rem;font-size:0.8rem">Recovery email is used for password reset on this device. Keep a backup under Tools.</p>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <img src="./cict-logo.png" alt="CICT logo" class="brand-logo" width="72" height="72" />
+        <div class="brand-text">
+          <p class="eyebrow">College of Information and Communications Technology</p>
+          <h1>Property Tracker</h1>
+          <p class="subtitle">PPE · Semi-Expandable · Low Value — live register and dashboard</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="live-badge" class="live-badge" title="Real-time updates · Asia/Manila (Philippine Time)">
+          <span class="live-dot"></span>
+          <span id="live-label">LIVE</span>
+          <span id="live-time" class="live-time"></span>
+        </span>
+        <span class="id-pair">
+          <span class="id-label">USER</span>
+          <span id="user-badge" class="role-badge user-badge">—</span>
+        </span>
+        <span class="id-pair">
+          <span class="id-label">ROLE</span>
+          <span id="role-badge" class="role-badge">VIEWER</span>
+        </span>
+        <button type="button" class="btn ghost btn-sm" id="btn-logout">Log out</button>
+        <nav class="tabs" id="main-tabs">
+          <button type="button" class="tab active" data-view="dashboard">DASHBOARD</button>
+          <button type="button" class="tab" data-view="register">REGISTER</button>
+          <button type="button" class="tab" data-view="count">PHYSICAL COUNT</button>
+          <button type="button" class="tab" data-view="history">AUDIT LOG</button>
+          <button type="button" class="tab" data-view="tools">TOOLS</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p id="notice" class="notice hidden"></p>
+    <p id="reminders" class="reminders hidden"></p>
+
+    <section class="kpis">
+      <article class="kpi">
+        <p class="kpi-label">Line items</p>
+        <p class="kpi-value" id="kpi-count">0</p>
+        <p class="kpi-hint" id="kpi-qty">0 pieces on hand</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi-label">Amount spent for IT Equipments</p>
+        <p class="kpi-value" id="kpi-value">₱0</p>
+        <p class="kpi-hint">Total equipment cost</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi-label">Serviceable</p>
+        <p class="kpi-value" id="kpi-ok">0</p>
+        <p class="kpi-hint" id="kpi-ok-pct">0% of lines</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi-label">Needs action</p>
+        <p class="kpi-value alert" id="kpi-flagged">0</p>
+        <p class="kpi-hint">Repair, unserviceable, disposal</p>
+      </article>
+    </section>
+
+    <div id="live-activity" class="live-activity" aria-live="polite">
+      <span class="live-activity-dot"></span>
+      <span id="live-activity-text">Live data · Manila time (PHT)…</span>
+    </div>
+
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view">
+      <!-- Long-term ops strip -->
+      <div class="ops-strip">
+        <button type="button" class="ops-chip" data-quick="needs">Needs action</button>
+        <button type="button" class="ops-chip" data-quick="ppe">PPE only</button>
+        <button type="button" class="ops-chip" data-quick="highvalue">High value (≥₱50k)</button>
+        <button type="button" class="ops-chip" data-quick="aging">Aging (10+ yrs)</button>
+        <button type="button" class="ops-chip" data-quick="unserviceable">Unserviceable</button>
+        <button type="button" class="ops-chip" data-quick="missing">Missing</button>
+        <button type="button" class="ops-chip officer-only" id="btn-return-supply">Return slip (Annex A.6)</button>
+        <button type="button" class="ops-chip officer-only" id="btn-return-prs">Return slip ≥₱50k (PRS)</button>
+        <button type="button" class="ops-chip" id="btn-report-location">Report by location</button>
+        <button type="button" class="ops-chip" id="btn-report-aging">Aging report</button>
+        <button type="button" class="ops-chip" id="btn-report-cond">By condition</button>
+        <button type="button" class="ops-chip" id="btn-labels-room">Print room labels</button>
+        <button type="button" class="ops-chip" id="btn-report-officer">Report by officer</button>
+        <button type="button" class="ops-chip" id="btn-snapshot">Save monthly snapshot</button>
+        <button type="button" class="ops-chip" id="btn-open-bin">Recycle bin <span id="bin-count" class="chip-count">0</span></button>
+      </div>
+
+      <div id="backup-reminder" class="backup-reminder hidden" role="status"></div>
+
+      <div class="grid-dash">
+        <article class="card span-4">
+          <h2>Data quality</h2>
+          <ul id="data-quality-list" class="flagged-list"></ul>
+        </article>
+        <article class="card span-5 alert-card" id="card-alerts">
+          <h2>Alerts · aging &amp; high value</h2>
+          <div class="alert-grid">
+            <div class="alert-box">
+              <strong id="alert-high-count">0</strong>
+              <span>High-value items (≥ ₱50,000)</span>
+              <p id="alert-high-sum" class="muted">₱0</p>
+            </div>
+            <div class="alert-box">
+              <strong id="alert-age-count">0</strong>
+              <span>Items 10+ years old</span>
+              <p id="alert-age-hint" class="muted">By acquisition year</p>
+            </div>
+            <div class="alert-box">
+              <strong id="alert-stale-count">0</strong>
+              <span>Stale follow-ups (30+ days)</span>
+              <p class="muted">Repair / disposal / missing</p>
+            </div>
+            <div class="alert-box">
+              <strong id="alert-backup">—</strong>
+              <span>Last backup reminder</span>
+              <p id="alert-backup-hint" class="muted">Tools → Backup</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="card span-3">
+          <h2>Lines by class</h2>
+          <canvas id="chart-type" height="160"></canvas>
+        </article>
+        <article class="card span-2">
+          <h2>Condition · tap to filter</h2>
+          <div id="condition-bars"></div>
+        </article>
+        <article class="card span-3">
+          <h2>Whereabouts · top locations</h2>
+          <canvas id="chart-loc" height="170"></canvas>
+        </article>
+        <article class="card span-2">
+          <h2>Follow-up</h2>
+          <ul id="flagged-list" class="flagged-list"></ul>
+        </article>
+        <article class="card span-3">
+          <h2>Aging by acquisition year</h2>
+          <canvas id="chart-age" height="160"></canvas>
+        </article>
+        <article class="card span-2">
+          <h2>Stale repairs / disposal</h2>
+          <ul id="stale-list" class="flagged-list"></ul>
+        </article>
+
+        <article class="card span-3">
+          <h2>Monthly snapshots</h2>
+          <p class="muted">Frozen totals for long-term comparison (Manila time).</p>
+          <ul id="snapshot-list" class="flagged-list"></ul>
+        </article>
+        <article class="card span-2">
+          <h2>Recent transfers</h2>
+          <p class="muted">Location / officer moves</p>
+          <ul id="transfer-list" class="flagged-list"></ul>
+        </article>
+
+        <article class="card span-5">
+          <h2>Long-term readiness</h2>
+          <div class="readiness-grid">
+            <div class="ready-item"><span class="ready-ok">●</span> Live updates (Manila PHT)</div>
+            <div class="ready-item"><span class="ready-ok">●</span> Audit log &amp; login roles</div>
+            <div class="ready-item"><span class="ready-ok">●</span> Replace / merge corrected Excel</div>
+            <div class="ready-item"><span class="ready-ok">●</span> Physical count mode</div>
+            <div class="ready-item"><span class="ready-ok">●</span> Quick views &amp; reports</div>
+            <div class="ready-item"><span class="ready-ok">●</span> Recycle bin &amp; snapshots</div>
+            <div class="ready-item" id="ready-cloud"><span class="ready-warn" id="ready-cloud-dot">●</span> <span id="ready-cloud-text">Multi-PC cloud sync</span></div>
+            <div class="ready-item"><span class="ready-ok">●</span> Transfer history</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Recycle bin modal -->
+    <div id="bin-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel replace-panel">
+        <h2>Recycle bin</h2>
+        <p class="muted">Removed items are kept here for recovery. Empty permanently when sure.</p>
+        <div class="table-wrap" style="max-height:280px;overflow:auto">
+          <table>
+            <thead><tr><th>Item</th><th>Property No.</th><th>Removed</th><th></th></tr></thead>
+            <tbody id="bin-body"></tbody>
+          </table>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn ghost" id="btn-bin-empty">Empty bin</button>
+          <button type="button" class="btn ghost" id="btn-bin-close">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Register -->
+    <section id="view-register" class="view hidden">
+      <article class="card register-card">
+        <div class="toolbar">
+          <div class="search-wrap">
+            <input type="search" id="search" placeholder="Search item, property no., room…" />
+          </div>
+          <select id="filter-type">
+            <option value="All">All types</option>
+            <option>PPE</option>
+            <option>Semi-Expandable</option>
+            <option>Low Value</option>
+          </select>
+          <select id="filter-condition">
+            <option value="All">All conditions</option>
+            <option>Serviceable</option>
+            <option>Unserviceable</option>
+            <option>Under Repair</option>
+            <option>For Disposal</option>
+            <option>Missing</option>
+            <option>Returned to Supply</option>
+          </select>
+          <select id="filter-location">
+            <option value="All">All locations</option>
+          </select>
+          <select id="filter-year" title="Year taken from Property Number (first 4 digits)">
+            <option value="All">All years (from Property No.)</option>
+          </select>
+          <select id="filter-preset">
+            <option value="">Saved filters…</option>
+          </select>
+          <button type="button" class="btn ghost btn-sm officer-only" id="btn-save-preset">Save filter</button>
+        </div>
+        <div class="toolbar toolbar-2">
+          <label class="btn ghost file-btn officer-only" title="Preview then replace the full register with a corrected Excel">
+            Replace with corrected file
+            <input type="file" id="file-input" accept=".xlsx,.xls,.csv" hidden />
+          </label>
+          <label class="btn ghost file-btn officer-only" title="Merge into current list without wiping">
+            Merge Excel
+            <input type="file" id="merge-input" accept=".xlsx,.xls,.csv" multiple hidden />
+          </label>
+          <button type="button" class="btn ghost" id="btn-export">Export CSV</button>
+          <button type="button" class="btn ghost" id="btn-print">Print report</button>
+          <button type="button" class="btn ghost" id="btn-print-all-qr" title="Print QR codes for the current filtered list in one sheet">Print all QR</button>
+          <button type="button" class="btn ghost officer-only" id="btn-return-slip" title="Annex A.6 semi-expandable return slip">Return slip A.6</button>
+          <button type="button" class="btn ghost officer-only" id="btn-return-prs-reg" title="Property Return Slip for unserviceable items ₱50,000 and above">Return slip ≥₱50k</button>
+          <button type="button" class="btn primary officer-only" id="btn-add">Add</button>
+        </div>
+        <div id="bulk-bar" class="bulk-bar hidden encoder-only">
+          <span id="bulk-count">0 selected</span>
+          <select id="bulk-condition">
+            <option value="">Set condition…</option>
+            <option>Serviceable</option>
+            <option>Unserviceable</option>
+            <option>Under Repair</option>
+            <option>For Disposal</option>
+            <option>Missing</option>
+            <option>Returned to Supply</option>
+          </select>
+          <select id="bulk-location">
+            <option value="">Set location…</option>
+          </select>
+          <button type="button" class="btn primary btn-sm encoder-only" id="btn-bulk-apply">Apply</button>
+          <button type="button" class="btn ghost btn-sm" id="btn-bulk-clear">Clear selection</button>
+        </div>
+        <div class="count-row">
+          <p class="count-line" id="count-line">Showing 0 of 0</p>
+          <div class="pager" id="pager"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="encoder-only"><input type="checkbox" id="check-all" title="Select page" /></th>
+                <th>Item</th>
+                <th>Property No.</th>
+                <th>Class</th>
+                <th>Qty</th>
+                <th>Location</th>
+                <th>Condition</th>
+                <th>Value</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Physical count -->
+    <section id="view-count" class="view hidden">
+      <article class="card">
+        <h2 class="section-title">Physical count</h2>
+        <p class="muted">Work room by room. Mark each item Found, Missing, or Damaged. Results update condition and the audit log.</p>
+        <div class="toolbar">
+          <label>Location
+            <select id="count-location"></select>
+          </label>
+          <button type="button" class="btn ghost" id="btn-count-reset">Reset marks for room</button>
+          <button type="button" class="btn primary officer-only" id="btn-count-apply">Apply marks to register</button>
+        </div>
+        <div id="count-list" class="count-list"></div>
+      </article>
+    </section>
+
+    <!-- Audit history -->
+    <section id="view-history" class="view hidden">
+      <article class="card">
+        <h2 class="section-title">Audit log</h2>
+        <p class="muted">Status changes, edits, imports, and merges recorded in this browser.</p>
+        <div class="toolbar">
+          <button type="button" class="btn ghost btn-sm" id="btn-export-audit">Export log CSV</button>
+          <button type="button" class="btn ghost btn-sm officer-only" id="btn-clear-audit">Clear log</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Action</th>
+                <th>Detail</th>
+                <th>By</th>
+              </tr>
+            </thead>
+            <tbody id="audit-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- Tools -->
+    <section id="view-tools" class="view hidden">
+      <div class="tools-grid">
+        <article class="card">
+          <h2 class="section-title">Multi-PC cloud sync</h2>
+          <p class="muted">Share one live register across computers using <strong>Firebase Realtime Database</strong> (free tier). Same Firebase project = same data on every PC.</p>
+          <p class="muted" id="cloud-status">Cloud: off · local browser only</p>
+          <label class="cloud-toggle">
+            <input type="checkbox" id="cloud-enabled" />
+            Enable multi-PC cloud sync
+          </label>
+          <label>Firebase web config (JSON)
+            <textarea id="cloud-config" rows="7" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"...","projectId":"..."}'></textarea>
+          </label>
+          <label>Database path
+            <input type="text" id="cloud-path" value="cictPropertyTracker" placeholder="cictPropertyTracker" />
+          </label>
+          <div class="toolbar">
+            <button type="button" class="btn primary btn-sm officer-only" id="btn-cloud-save">Save &amp; connect</button>
+            <button type="button" class="btn ghost btn-sm" id="btn-cloud-disconnect">Disconnect</button>
+            <button type="button" class="btn ghost btn-sm" id="btn-cloud-push">Push this PC → cloud</button>
+            <button type="button" class="btn ghost btn-sm" id="btn-cloud-pull">Pull cloud → this PC</button>
+          </div>
+          <details class="cloud-help">
+            <summary>Setup steps (once)</summary>
+            <ol>
+              <li>Go to <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console</a> → Create project</li>
+              <li>Build → Realtime Database → Create database (start in <strong>test mode</strong> for school demo)</li>
+              <li>Project settings → Your apps → Web → copy the <code>firebaseConfig</code> object</li>
+              <li>Paste it above, check Enable, click Save &amp; connect on every PC</li>
+            </ol>
+            <p class="muted">Test-mode rules allow read/write for a limited time. For production, lock rules to authenticated users.</p>
+          </details>
+          <p class="muted" id="live-sync-detail">Also: same-browser tabs still sync locally. Timezone: Asia/Manila (PHT).</p>
+          <button type="button" class="btn ghost btn-sm" id="btn-live-test">Test local live update</button>
+        </article>
+        <article class="card">
+          <h2 class="section-title">Backup & restore</h2>
+          <p class="muted">Download a full snapshot (items + audit + settings). Restore replaces current data.</p>
+          <div class="toolbar">
+            <button type="button" class="btn primary" id="btn-backup">Download backup</button>
+            <label class="btn ghost file-btn officer-only">
+              Restore backup
+              <input type="file" id="restore-input" accept=".json" hidden />
+            </label>
+          </div>
+        </article>
+        <article class="card">
+          <h2 class="section-title">Duplicates</h2>
+          <p class="muted">Property numbers that appear more than once in the register.</p>
+          <button type="button" class="btn ghost" id="btn-scan-dupes">Scan duplicates</button>
+          <ul id="dupe-list" class="flagged-list"></ul>
+        </article>
+        <article class="card">
+          <h2 class="section-title">Accounts</h2>
+          <p class="muted">Manage logins for this browser. Officers can edit; Viewers can only search and print.</p>
+          <div id="users-list" class="users-list"></div>
+          <h3 class="subhead">Add user</h3>
+          <div class="form-grid">
+            <label>Username
+              <input type="text" id="new-user" minlength="3" />
+            </label>
+            <label>Role
+              <select id="new-user-role">
+                <option value="officer">Officer</option>
+                <option value="viewer">Viewer</option>
+              </select>
+            </label>
+            <label>Recovery email
+              <input type="email" id="new-user-email" placeholder="user@school.edu" />
+            </label>
+            <label>Password
+              <input type="password" id="new-user-pass" minlength="6" />
+            </label>
+            <label>Confirm
+              <input type="password" id="new-user-pass2" minlength="6" />
+            </label>
+          </div>
+          <button type="button" class="btn primary btn-sm officer-only" id="btn-add-user" style="margin-top:0.5rem">Add user</button>
+          <h3 class="subhead">Change my password</h3>
+          <div class="form-grid">
+            <label>Current password
+              <input type="password" id="pw-current" />
+            </label>
+            <label>New password
+              <input type="password" id="pw-new" minlength="6" />
+            </label>
+            <label class="full">My recovery email
+              <input type="email" id="my-email" placeholder="you@school.edu" />
+            </label>
+          </div>
+          <button type="button" class="btn ghost btn-sm" id="btn-change-pw" style="margin-top:0.5rem">Update password</button>
+          <button type="button" class="btn ghost btn-sm" id="btn-save-email" style="margin-top:0.5rem">Save recovery email</button>
+        </article>
+        <article class="card">
+          <h2 class="section-title">Locations list</h2>
+          <p class="muted">Normalized room names used in filters and the edit form.</p>
+          <textarea id="locations-edit" rows="6" class="full-textarea"></textarea>
+          <button type="button" class="btn primary btn-sm officer-only" id="btn-save-locations">Save locations</button>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    Live mode uses Manila time (PHT). Changes update immediately and sync across tabs. Use Tools → Backup regularly.
+  </footer>
+
+  <!-- Item editor -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <form id="item-form" class="modal-panel">
+      <h2 id="modal-title">Add to the register</h2>
+      <div class="form-grid">
+        <label>Article / Item *
+          <input name="article" required />
+        </label>
+        <label>Class
+          <select name="type">
+            <option>PPE</option>
+            <option>Semi-Expandable</option>
+            <option>Low Value</option>
+          </select>
+        </label>
+        <label>Property Number *
+          <input name="propertyNo" required placeholder="Required" />
+        </label>
+        <label>Old Property No.
+          <input name="oldNo" />
+        </label>
+        <label class="full">Description
+          <textarea name="description" rows="2"></textarea>
+        </label>
+        <label>Quantity
+          <input name="quantity" type="number" min="0" value="1" />
+        </label>
+        <label>Final Total Value
+          <input name="value" type="number" min="0" value="0" />
+        </label>
+        <label>Date Acquired
+          <input name="acquired" />
+        </label>
+        <label>Unit
+          <input name="unit" value="unit" />
+        </label>
+        <label>Location *
+          <input name="location" list="location-list" required />
+        </label>
+        <label>Building
+          <input name="building" value="CICT Building" />
+        </label>
+        <label>Condition *
+          <select name="condition" required>
+            <option>Serviceable</option>
+            <option>Unserviceable</option>
+            <option>Under Repair</option>
+            <option>For Disposal</option>
+            <option>Missing</option>
+            <option>Returned to Supply</option>
+          </select>
+        </label>
+        <label>Accountable Officer
+          <input name="officer" />
+        </label>
+        <label>Fund
+          <input name="fund" value="164" />
+        </label>
+        <label>Supplier
+          <input name="supplier" />
+        </label>
+        <label class="full">Remarks
+          <input name="remarks" />
+        </label>
+        <label class="full officer-only">Photo (optional, under 150 KB)
+          <input type="file" id="photo-input" accept="image/*" />
+          <img id="photo-preview" class="photo-preview hidden" alt="" />
+          <button type="button" class="btn ghost btn-sm" id="btn-clear-photo">Clear photo</button>
+        </label>
+      </div>
+      <datalist id="location-list"></datalist>
+      <div class="item-history-wrap">
+          <h3 class="status-section-label">Assignment history</h3>
+          <div id="item-history" class="item-history"></div>
+        </div>
+        <div id="qr-box" class="qr-box hidden">
+        <p class="qr-label">QR code · scan for Property Number</p>
+        <div id="qr-code"></div>
+        <p id="qr-caption" class="qr-caption"></p>
+        <button type="button" class="btn ghost btn-sm" id="btn-print-qr">Print this QR</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn danger-text hidden officer-only" id="btn-delete">Remove</button>
+        <button type="button" class="btn ghost" id="btn-cancel">Cancel</button>
+        <button type="submit" class="btn primary officer-only" id="btn-save-item">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Property Return Slip WVSU-SPM-SOI-04-F01 (≥₱50k unserviceable) -->
+  <div id="prs-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel replace-panel">
+      <h2>Property Return Slip (≥ ₱50,000)</h2>
+      <p class="muted">Unserviceable items with unit value of <strong>₱50,000 and up</strong> — form WVSU-SPM-SOI-04-F01. Description uses the <strong>basic item name</strong> only.</p>
+      <div class="toolbar" style="margin-bottom:0.5rem">
+        <button type="button" class="btn ghost btn-sm" id="btn-prs-select-all">Select all listed</button>
+        <button type="button" class="btn ghost btn-sm" id="btn-prs-clear">Clear</button>
+        <span class="muted" id="prs-count">0 selected</span>
+      </div>
+      <div class="table-wrap" style="max-height:260px;overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>Article</th>
+              <th>Property No.</th>
+              <th>Unit value</th>
+              <th>Qty</th>
+              <th>Condition</th>
+            </tr>
+          </thead>
+          <tbody id="prs-body"></tbody>
+        </table>
+      </div>
+      <div class="form-grid" style="margin-top:0.75rem">
+        <label>Name of Office
+          <input type="text" id="prs-office" value="CICT Computer Laboratory" />
+        </label>
+        <label>PRS No.
+          <input type="text" id="prs-no" placeholder="Optional" />
+        </label>
+        <label>Purpose
+          <select id="prs-purpose">
+            <option value="Disposal">Disposal</option>
+            <option value="Repair">Repair</option>
+            <option value="Returned to Stock">Returned to Stock</option>
+            <option value="Others">Others</option>
+          </select>
+        </label>
+        <label>Returned by (End-User)
+          <input type="text" id="prs-by" value="Dr. Ma. Beth S. Concepcion" placeholder="Name of end-user" />
+        </label>
+        <label>Received by (Supply)
+          <input type="text" id="prs-received" value="BASILIA G. GALVAN" />
+        </label>
+      </div>
+      <label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.5rem;font-size:0.85rem">
+        <input type="checkbox" id="prs-mark" checked />
+        Mark selected items as <strong>Returned to Supply</strong> after printing
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="btn-prs-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="btn-prs-print">Print Property Return Slip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Return to Supply slip -->
+  <div id="return-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel replace-panel">
+      <h2>Return to Supply</h2>
+      <p class="muted">Select unserviceable items for the official return slip (Annex A.6). Item description uses the <strong>basic name</strong> (article), not the full specs.</p>
+      <div class="toolbar" style="margin-bottom:0.5rem">
+        <button type="button" class="btn ghost btn-sm" id="btn-return-select-all">Select all unserviceable</button>
+        <button type="button" class="btn ghost btn-sm" id="btn-return-clear">Clear</button>
+        <span class="muted" id="return-count">0 selected</span>
+      </div>
+      <div class="table-wrap" style="max-height:280px;overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>Article</th>
+              <th>Property No.</th>
+              <th>Qty</th>
+              <th>Location</th>
+              <th>Condition</th>
+            </tr>
+          </thead>
+          <tbody id="return-body"></tbody>
+        </table>
+      </div>
+      <div class="form-grid" style="margin-top:0.75rem">
+        <label>Office / College
+          <input type="text" id="return-office" value="CICT Computer Laboratory" />
+        </label>
+        <label>RRSP No.
+          <input type="text" id="return-rrsp" placeholder="Optional" />
+        </label>
+        <label>Returned by (End-User)
+          <input type="text" id="return-by" value="Dr. Ma. Beth S. Concepcion" placeholder="Name of end-user" />
+        </label>
+        <label>Received by (Supply)
+          <input type="text" id="return-received" value="BASILIA G. GALVAN" />
+        </label>
+      </div>
+      <label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.5rem;font-size:0.85rem">
+        <input type="checkbox" id="return-mark" checked />
+        Mark selected items as <strong>Returned to Supply</strong> after printing
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="btn-return-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="btn-return-print">Print return slip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status picker -->
+  <div id="status-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel status-panel">
+      <h2>Change status &amp; location</h2>
+      <p class="status-lead"><strong id="status-item-name"></strong></p>
+      <p class="status-sub" id="status-item-prop"></p>
+      <p class="status-sub" id="status-current-location"></p>
+
+      <p class="status-section-label">Condition</p>
+      <div class="status-choices">
+        <button type="button" class="status-choice" data-condition="Serviceable">Serviceable</button>
+        <button type="button" class="status-choice" data-condition="Unserviceable">Unserviceable</button>
+        <button type="button" class="status-choice" data-condition="Under Repair">Under Repair</button>
+        <button type="button" class="status-choice" data-condition="For Disposal">For Disposal</button>
+        <button type="button" class="status-choice" data-condition="Missing">Missing</button>
+        <button type="button" class="status-choice" data-condition="Returned to Supply">Returned to Supply</button>
+      </div>
+
+      <p class="status-section-label">Set location</p>
+      <div class="status-choices location-choices" id="location-choices">
+        <!-- filled by JS from master location list -->
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="btn-status-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Replace preview -->
+  <div id="replace-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel replace-panel">
+      <h2>Replace with corrected data</h2>
+      <p class="muted">This will <strong>overwrite</strong> the current register with the file you selected. Review the comparison first.</p>
+      <div id="replace-summary" class="replace-summary"></div>
+      <div class="table-wrap" style="max-height:220px;overflow:auto;margin-top:0.75rem">
+        <table>
+          <thead>
+            <tr><th>Change</th><th>Property No.</th><th>Item</th><th>Detail</th></tr>
+          </thead>
+          <tbody id="replace-diff-body"></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="btn-replace-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="btn-replace-confirm">Replace current data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print sheet (hidden on screen) -->
+  <div id="print-root" class="print-root"></div>
+
+  </div><!-- /app-shell -->
+
+  <script src="./app.js"></script>
+</body>
+</html>
